@@ -109,5 +109,41 @@ memory, or authoritative shared queues. When offline:
 | doctor exit 2 | filesystem gate fail | §6 — stop repo writes, bounded read-only evidence |
 | llm-api :8000 down | `systemctl --user status llm-inference-api` | restart unit; re-probe health |
 | EPYC "unreachable" | TCP:22 probe, `tailscale status` | node may be asleep — not a routing outage; mark remote pending |
-| GPU/NPU expected but slow | doctor shows compute unverified | local accel is untested — CPU/remote is expected; do not install ROCm without need |
+| GPU lane slow, 503, or connection reset | `systemctl --user status llama-server`; `curl -s 127.0.0.1:8090/health` | The GPU HIP lane is **VERIFIED** (`qwen3-8b` on :8090, `-fa on -ctk/-ctv q8_0 -c 16384`); restart the unit. Never benchmark without the warmup pass — see §10 |
 | git write fails on a mount | gate that specific mount | do not assume `/tmp` health; gate the repo mount |
+
+## 10. EPYC tunnel and GPU-lane measuring rules
+
+**A powered-off EPYC must never look like a failure.** `epyc-tunnel.service` runs
+`~/.local/bin/epyc-tunnel-serve`, which probes `<epyc>:22` (bounded TCP) first:
+
+- unreachable → prints one line and exits 0 → unit lands `inactive (dead)` /
+  `Result=success`, **no restart churn, no failed-unit noise**
+- reachable → `exec ssh -N` with the same 12 `-L` forwards and `Restart=on-failure`
+
+`epyc-chain-watchdog.timer` (every 5 min) restarts the tunnel once EPYC is back.
+It calls `systemctl --user reset-failed epyc-tunnel.service` first, because a
+burned `StartLimitBurst=3/15min` makes a bare `restart` get refused forever.
+
+```bash
+systemctl --user show epyc-tunnel.service -p ActiveState -p Result -p NRestarts
+# inactive/success + NRestarts=0 while EPYC is off is CORRECT, not an outage
+```
+
+The same rule applies to any scheduled job that reads remote surfaces: an
+unreachable host is reported **UNVERIFIED** (exit 0), not FAIL.
+`~/repos/fleet/bin/claims_audit.py` implements this and must stay that way —
+contradictions still fail, unreachable hosts do not.
+
+**Lane benchmarking: always warm up first.** The first request after
+`llama-server` starts pays lazy HIP module/Tensile kernel loading and can read
+20% fast or slow. Fire a throwaway 16-token completion before measuring, use a
+500+ token prompt for prompt-processing numbers, and read `timings` from
+`/completion`. Scripts: `~/.hermes/scripts/bench-lane-binary.sh` and
+`~/.hermes/scripts/build-llamacpp-hip.sh` (builds into `build-new/`, never
+touches the production `build/`).
+
+Measured baseline (warm, 386-token prompt, median of 3): pinned build `338fce6`
+→ ~267 prompt t/s, ~14.4 decode t/s. The upstream `b80ec40d` build was
+**slower**; see `~/ai-lab/reports/REJECTED-llamacpp-update-20261129.md` before
+re-attempting an update.
