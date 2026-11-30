@@ -1,6 +1,6 @@
 {
   "schema": "hx370.node-profile/v1",
-  "observed_at": "2026-11-14T22:32:01Z",
+  "observed_at": "2026-11-30T00:14:33Z",
   "node_identity": {
     "enrollment_id": "hx370-dev-01",
     "hostname": "HX370",
@@ -21,7 +21,7 @@
   },
   "memory": {
     "total_gb_visible": 19.5,
-    "available_kb": 11453356,
+    "available_kb": 13868616,
     "swap_total_kb": 18628428,
     "note": "WSL-visible; integrated GPU shares system memory (not independent)"
   },
@@ -29,7 +29,7 @@
     "repo_mount": "/home/scott",
     "repo_fs_type": "ext4",
     "repo_fs_size": "1007G",
-    "repo_fs_avail": "771G",
+    "repo_fs_avail": "767G",
     "fs_gate": "pass",
     "fs_gate_evidence": "write+fsync+readback+delete round-trip OK on ext4 at /home/scott"
   },
@@ -49,7 +49,7 @@
     "cargo": true, "powershell_interop": true
   },
   "resource_policy": {
-    "load1": 1.12,
+    "load1": 0.49,
     "build_workers": 2,
     "mem_headroom_gb": 15.5,
     "on_battery": "unknown",
